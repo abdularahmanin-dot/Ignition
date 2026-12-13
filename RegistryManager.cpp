@@ -1,11 +1,15 @@
 #include "RegistryManager.h"
+#include <shlobj.h>
 
 std::vector<StartupItem> RegistryManager::GetAllItems() {
     std::vector<StartupItem> items;
 
     ReadKey(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Run", L"HKCU\\Run", items);
-
     ReadKey(HKEY_LOCAL_MACHINE, L"Software\\Microsoft\\Windows\\CurrentVersion\\Run", L"HKLM\\Run", items);
+
+    ReadKey(HKEY_LOCAL_MACHINE, L"SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Run", L"HKLM\\Run (x86)", items);
+
+    ReadStartupFolder(items);
 
     return items;
 }
@@ -52,3 +56,43 @@ void RegistryManager::ReadKey(HKEY rootKey, const std::wstring& subKey, const st
 
     RegCloseKey(hKey);
 }
+
+void RegistryManager::ReadStartupFolder(std::vector<StartupItem>& items) {
+    PWSTR folderPath = NULL;
+
+    if (FAILED(SHGetKnownFolderPath(FOLDERID_Startup, 0, NULL, &folderPath))) {
+        return;
+    }
+
+    std::wstring startupDir(folderPath);
+    CoTaskMemFree(folderPath);
+
+    std::wstring searchMask = startupDir + L"\\*.*";
+    WIN32_FIND_DATAW findData;
+    HANDLE hFind = FindFirstFileW(searchMask.c_str(), &findData);
+
+    if (hFind == INVALID_HANDLE_VALUE) {
+        return;
+    }
+
+    do {
+        std::wstring fileName = findData.cFileName;
+
+        if (fileName == L"." || fileName == L".." || fileName == L"desktop.ini") {
+            continue;
+        }
+
+        if (!(findData.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY)) {
+            StartupItem item;
+            item.name = fileName;
+            item.command = startupDir + L"\\" + fileName;
+            item.source = L"Startup Folder";
+            item.isEnabled = true;
+
+            items.push_back(item);
+        }
+    } while (FindNextFileW(hFind, &findData));
+
+    FindClose(hFind);
+}
+
