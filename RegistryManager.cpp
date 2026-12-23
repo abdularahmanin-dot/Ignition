@@ -6,7 +6,6 @@ std::vector<StartupItem> RegistryManager::GetAllItems() {
 
     ReadKey(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Run", L"HKCU\\Run", items);
     ReadKey(HKEY_LOCAL_MACHINE, L"Software\\Microsoft\\Windows\\CurrentVersion\\Run", L"HKLM\\Run", items);
-
     ReadKey(HKEY_LOCAL_MACHINE, L"SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Run", L"HKLM\\Run (x86)", items);
 
     ReadStartupFolder(items);
@@ -22,17 +21,17 @@ void RegistryManager::ReadKey(HKEY rootKey, const std::wstring& subKey, const st
     }
 
     DWORD index = 0;
-    wchar_t valueName[256];
-    wchar_t valueData[1024];
+    std::vector<wchar_t> valueName(256);
+    std::vector<BYTE> valueData(1024);
 
     while (true) {
-        DWORD nameSize = 256;
-        DWORD dataSize = sizeof(valueData);    
+        DWORD nameSize = static_cast<DWORD>(valueName.size());
+        DWORD dataSize = static_cast<DWORD>(valueName.size());
         DWORD valueType = 0;
 
         LONG result = RegEnumValueW(
-            hKey, index, valueName, &nameSize,
-            NULL, &valueType, (LPBYTE)valueData, &dataSize
+            hKey, index, valueName.data(), &nameSize,
+            NULL, &valueType, (LPBYTE)valueData.data(), &dataSize
         );
 
         if (result != ERROR_SUCCESS) {
@@ -43,8 +42,13 @@ void RegistryManager::ReadKey(HKEY rootKey, const std::wstring& subKey, const st
             valueData[(dataSize / sizeof(wchar_t)) - 1] = L'\0';
 
             StartupItem item;
-            item.name = valueName;
-            item.command = valueData;
+            if (dataSize % sizeof(wchar_t) == 0)
+            {
+                item.name.assign(valueName.data(), nameSize);
+                item.command.resize(dataSize / sizeof(wchar_t));
+                if (dataSize > 0)
+                    memcpy(item.command.data(), valueData.data(), dataSize);
+            }
             item.source = sourceName;
             item.isEnabled = true;
 
