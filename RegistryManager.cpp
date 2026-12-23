@@ -25,8 +25,8 @@ void RegistryManager::ReadKey(HKEY rootKey, const std::wstring& subKey, const st
     std::vector<BYTE> valueData(1024);
 
     while (true) {
-        DWORD nameSize = static_cast<DWORD>(valueName.size());
-        DWORD dataSize = static_cast<DWORD>(valueName.size());
+        DWORD nameSize = static_cast<wchar_t>(valueName.size());
+        DWORD dataSize = static_cast<DWORD>(valueData.size());
         DWORD valueType = 0;
 
         LONG result = RegEnumValueW(
@@ -34,25 +34,38 @@ void RegistryManager::ReadKey(HKEY rootKey, const std::wstring& subKey, const st
             NULL, &valueType, (LPBYTE)valueData.data(), &dataSize
         );
 
-        if (result != ERROR_SUCCESS) {
+        if (result == ERROR_MORE_DATA) {
+            valueName.resize(valueName.size() * 2);
+            valueData.resize(valueData.size() * 2);
+
+            nameSize = static_cast<DWORD>(valueName.size());
+            dataSize = static_cast<DWORD>(valueData.size());
+            
+            continue;
+        }
+        if (result != ERROR_SUCCESS)
+        {
             break;
         }
 
         if (valueType == REG_SZ || valueType == REG_EXPAND_SZ) {
-            valueData[(dataSize / sizeof(wchar_t)) - 1] = L'\0';
+            //valueData[(dataSize / sizeof(wchar_t)) - 1] = L'\0';
 
             StartupItem item;
-            if (dataSize % sizeof(wchar_t) == 0)
+            if (dataSize > 0 && dataSize % sizeof(wchar_t) == 0)
             {
+                StartupItem item;
                 item.name.assign(valueName.data(), nameSize);
-                item.command.resize(dataSize / sizeof(wchar_t));
-                if (dataSize > 0)
-                    memcpy(item.command.data(), valueData.data(), dataSize);
-            }
-            item.source = sourceName;
-            item.isEnabled = true;
 
-            items.push_back(item);
+                size_t count = dataSize / sizeof(wchar_t);
+                item.command.assign(reinterpret_cast<wchar_t*>(valueData.data()), count);
+                if (!item.command.empty() && item.command.back() == L'\0') item.command.pop_back(); 
+
+                item.source = sourceName;
+                item.isEnabled = true;
+
+                items.push_back(item);
+            }
         }
 
         index++;

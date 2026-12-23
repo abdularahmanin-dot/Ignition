@@ -45,6 +45,13 @@ void MainWindow::InitControls() {
         15, 60, 850, 430,
         m_hwnd, (HMENU)1001, m_hInstance, NULL
     );
+    //Создаем кнопку Button
+    HWND hBtnRefresh = CreateWindowExW(
+        0, L"BUTTON", L"Обновить",
+        WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
+        15, 15, 120, 30,
+        m_hwnd, (HMENU)1002, m_hInstance, NULL
+    );
     SendMessage(m_hList, WM_SETFONT, (WPARAM)hFont, TRUE);
     ListView_SetExtendedListViewStyle(m_hList, LVS_EX_FULLROWSELECT | LVS_EX_GRIDLINES);
 
@@ -87,6 +94,11 @@ void MainWindow::RefreshList() {
     }
 }
 
+void MainWindow::OnRefreshButton() {
+    MessageBoxW(m_hwnd, L"Кнопка работает!", L"Тест", MB_OK);
+}
+
+
 // Главный цикл жизни окна (спит, пока не придёт клик или нажатие клавиши)
 int MainWindow::RunMessageLoop() {
     MSG msg = {};
@@ -119,7 +131,6 @@ LRESULT CALLBACK MainWindow::StaticWindowProc(HWND hwnd, UINT uMsg, WPARAM wPara
     return DefWindowProcW(hwnd, uMsg, wParam, lParam);
 }
 
-// Наш удобный метод обработки событий внутри класса
 LRESULT MainWindow::HandleMessage(UINT uMsg, WPARAM wParam, LPARAM lParam) {
     switch (uMsg) {
     case WM_SIZE: {
@@ -131,9 +142,23 @@ LRESULT MainWindow::HandleMessage(UINT uMsg, WPARAM wParam, LPARAM lParam) {
         }
         return 0;
     }
+
+    case WM_COMMAND: {
+        // Извлекаем ID элемента, по которому кликнули
+        int controlId = LOWORD(wParam);
+        // Извлекаем код уведомления (для кнопки клик — это BN_CLICKED)
+        int notifyCode = HIWORD(wParam);
+
+        if (controlId == 1002 && notifyCode == BN_CLICKED) {
+            OnRefreshButton();
+        }
+        return 0;
+    }
+
     case WM_DESTROY:
         PostQuitMessage(0);
         return 0;
     }
+
     return DefWindowProcW(m_hwnd, uMsg, wParam, lParam);
 }

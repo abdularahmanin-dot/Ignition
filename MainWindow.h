@@ -19,7 +19,8 @@ private:
     RegistryManager m_regManager; 
 
     void InitControls();       
-    void RefreshList();       
+    void RefreshList();    
+    void OnRefreshButton();
 
     static LRESULT CALLBACK StaticWindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
     LRESULT HandleMessage(UINT uMsg, WPARAM wParam, LPARAM lParam);
